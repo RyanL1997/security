@@ -193,13 +193,17 @@ public class QueryCompletedAuditFilter implements ActionFilter {
 
     private void addWlm(AuditMessage msg, Classification c, WorkloadGroupActionNotifier.Action wlm, String headerGroupId) {
         if ("wlm".equals(c.source) && wlm != null) {
-            boolean rejected = wlm.kind() == WorkloadGroupActionNotifier.Kind.REJECTED;
             String groupId = wlm.workloadGroupId() != null ? wlm.workloadGroupId() : headerGroupId;
-            // The notifier carries the enforced threshold and observed usage on a rejection only; the
-            // configured limit is not exposed, and a cancellation carries no resource numbers at all.
-            Double threshold = rejected ? wlm.threshold() : null;
-            Double usage = rejected ? wlm.observedUsage() : null;
-            msg.addQueryWlm(groupId, wlm.resiliencyMode(), wlm.resourceType(), null, threshold, usage);
+            // Core now reports the resource numbers on both a reject and a cancel: the resource the search was
+            // refused/selected for, its configured limit, the enforced threshold and the group's usage.
+            msg.addQueryWlm(
+                groupId,
+                wlm.resiliencyMode(),
+                wlm.resourceType(),
+                wlm.resourceLimit(),
+                wlm.threshold(),
+                wlm.observedUsage()
+            );
         } else if (headerGroupId != null) {
             msg.addQueryWlm(headerGroupId, null, null, null, null, null);
         }
