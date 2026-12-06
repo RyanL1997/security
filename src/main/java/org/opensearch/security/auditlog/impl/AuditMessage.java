@@ -136,6 +136,13 @@ public final class AuditMessage {
     // public static final String COMPLIANCE_STORED_FIELDS_CONTENT = "audit_compliance_stored_fields_content";
 
     public static final String REQUEST_LAYER = "audit_request_layer";
+
+    // QUERY_COMPLETED completion-record fields (see audit-record-before-after.md §4.2).
+    public static final String REQUEST_RESULT = "audit_request_result";
+    public static final String REQUEST_DURATION_MILLIS = "audit_request_duration_millis";
+    public static final String REQUEST_FAILURE_DETAILS = "audit_request_failure_details";
+    public static final String QUERY_WLM = "audit_wlm";
+
     public static final String WLM_ACTION = "audit_wlm_action";
     public static final String WLM_WORKLOAD_GROUP_ID = "audit_wlm_workload_group_id";
     public static final String WLM_RESILIENCY_MODE = "audit_wlm_resiliency_mode";
@@ -262,6 +269,85 @@ public final class AuditMessage {
         }
         if (taskId != null) {
             auditInfo.put(WLM_TASK_ID, taskId);
+        }
+    }
+
+    /** Maximum length of the untrusted {@link #REQUEST_FAILURE_DETAILS} message. */
+    static final int MAX_FAILURE_MESSAGE_LENGTH = 2048;
+
+    /** Sets {@link #REST_REQUEST_METHOD} as a plain string (e.g. {@code POST}). */
+    public void addRequestMethod(String method) {
+        if (method != null) {
+            auditInfo.put(REST_REQUEST_METHOD, method);
+        }
+    }
+
+    /** {@code success} or {@code failure}; the facet field on a QUERY_COMPLETED record. */
+    public void addRequestResult(String result) {
+        if (result != null) {
+            auditInfo.put(REQUEST_RESULT, result);
+        }
+    }
+
+    /** Query-level execution time, measured across the completed action. */
+    public void addRequestDurationMillis(long durationMillis) {
+        auditInfo.put(REQUEST_DURATION_MILLIS, durationMillis);
+    }
+
+    /**
+     * Adds the nested {@link #REQUEST_FAILURE_DETAILS} object whose presence signals a failed query.
+     * The {@code message} is untrusted (a cancellation reason can be caller-written), so it is
+     * whitespace-collapsed and bounded; it is never parsed. See audit-record-before-after.md §3.2.
+     */
+    public void addQueryFailureDetails(String type, String source, String message) {
+        Map<String, Object> details = new HashMap<>(4);
+        if (type != null) {
+            details.put("type", type);
+        }
+        if (source != null) {
+            details.put("source", source);
+        }
+        if (message != null && !message.isEmpty()) {
+            String collapsed = message.replaceAll("\\s+", " ").trim();
+            details.put("message", truncate(collapsed, MAX_FAILURE_MESSAGE_LENGTH));
+        }
+        auditInfo.put(REQUEST_FAILURE_DETAILS, details);
+    }
+
+    /**
+     * Adds the nested {@link #QUERY_WLM} object. {@code workloadGroupId} is client-asserted (the
+     * header carries it verbatim, with no entitlement check). The resource fields are present only
+     * when workload management acted and reported them. Null fields are omitted.
+     */
+    public void addQueryWlm(
+        String workloadGroupId,
+        String resiliencyMode,
+        String resourceType,
+        Double resourceLimit,
+        Double resourceThreshold,
+        Double resourceUsage
+    ) {
+        Map<String, Object> wlm = new HashMap<>(6);
+        if (workloadGroupId != null) {
+            wlm.put("workload_group_id", workloadGroupId);
+        }
+        if (resiliencyMode != null) {
+            wlm.put("resiliency_mode", resiliencyMode);
+        }
+        if (resourceType != null) {
+            wlm.put("resource_type", resourceType);
+        }
+        if (resourceLimit != null) {
+            wlm.put("resource_limit", resourceLimit);
+        }
+        if (resourceThreshold != null) {
+            wlm.put("resource_threshold", resourceThreshold);
+        }
+        if (resourceUsage != null) {
+            wlm.put("resource_usage", resourceUsage);
+        }
+        if (!wlm.isEmpty()) {
+            auditInfo.put(QUERY_WLM, wlm);
         }
     }
 

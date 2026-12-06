@@ -164,6 +164,7 @@ import org.opensearch.security.auditlog.config.AuditConfig.Filter.FilterEntries;
 import org.opensearch.security.auditlog.impl.AbstractAuditLog;
 import org.opensearch.security.auditlog.impl.AuditCategory;
 import org.opensearch.security.auditlog.impl.AuditLogImpl;
+import org.opensearch.security.auditlog.impl.QueryCompletionWlmTracker;
 import org.opensearch.security.auditlog.impl.WorkloadManagementAuditListener;
 import org.opensearch.security.auth.BackendRegistry;
 import org.opensearch.security.auth.RolesInjector;
@@ -188,6 +189,7 @@ import org.opensearch.security.dlic.rest.api.ssl.TransportCertificatesInfoNodesA
 import org.opensearch.security.dlic.rest.validation.PasswordValidator;
 import org.opensearch.security.dlic.rest.validation.RolePermissionValidator;
 import org.opensearch.security.filter.AuditActionFilter;
+import org.opensearch.security.filter.QueryCompletedAuditFilter;
 import org.opensearch.security.filter.AuditTransportInterceptor;
 import org.opensearch.security.filter.SecurityFilter;
 import org.opensearch.security.filter.SecurityRestFilter;
@@ -333,6 +335,7 @@ public final class OpenSearchSecurityPlugin extends OpenSearchSecuritySSLPlugin
     private volatile AtomicReference<DiscoveryNode> localNode = new AtomicReference<>();
     private volatile AuditLog auditLog;
     private WorkloadManagementAuditListener workloadManagementAuditListener;
+    private QueryCompletionWlmTracker queryCompletionWlmTracker;
     private volatile BackendRegistry backendRegistry;
     private volatile SslExceptionHandler sslExceptionHandler;
     private volatile Client localClient;
@@ -372,6 +375,9 @@ public final class OpenSearchSecurityPlugin extends OpenSearchSecuritySSLPlugin
     public void close() throws IOException {
         if (workloadManagementAuditListener != null) {
             workloadManagementAuditListener.close();
+        }
+        if (queryCompletionWlmTracker != null) {
+            queryCompletionWlmTracker.close();
         }
         super.close();
         if (auditLog != null) {
@@ -1296,6 +1302,15 @@ public final class OpenSearchSecurityPlugin extends OpenSearchSecuritySSLPlugin
         if (!client && !disabled && !sslConfig.isSslOnlyMode()) {
             filters.add(Objects.requireNonNull(sf));
 
+            // POC (c'): a Security-owned ActionFilter on the PPL action that writes one QUERY_COMPLETED
+            // record per query. Registered only in FGAC mode (alongside SecurityFilter), and only when
+            // there is a real audit sink and the WLM notifier was present to build the tracker.
+            if (auditLog instanceof AuditLogImpl && queryCompletionWlmTracker != null) {
+                filters.add(
+                    new QueryCompletedAuditFilter((AuditLogImpl) auditLog, cs, threadPool, queryCompletionWlmTracker)
+                );
+            }
+
             // !(auditLog instanceof NullAuditLog) prevents registering AuditActionFilter when there's no real sink to send events to. No
             // point intercepting every request just to discard the message.
         } else if (!client && auditLog != null && !(auditLog instanceof NullAuditLog)) {
@@ -1547,16 +1562,13 @@ public final class OpenSearchSecurityPlugin extends OpenSearchSecuritySSLPlugin
             indexNameExpressionResolver,
             repositoriesServiceSupplier
         );
-        if (auditLog instanceof AuditLogImpl auditLogImpl) {
+        if (auditLog instanceof AuditLogImpl) {
+            // POC (c'): the QUERY_COMPLETED ActionFilter owns the single completion record and folds
+            // in WLM detail from the notifier via this tracker. PR #3's WorkloadManagementAuditListener
+            // is intentionally NOT registered, so a WLM-rejected or -cancelled query does not also emit
+            // a separate WORKLOAD_MANAGEMENT_ACTION record (one record per PPL query — plan-review F3).
             pluginComponentRegistry.getComponent(WorkloadGroupActionNotifier.class)
-                .ifPresent(
-                    notifier -> workloadManagementAuditListener = new WorkloadManagementAuditListener(
-                        notifier,
-                        auditLogImpl,
-                        clusterService,
-                        threadPool
-                    )
-                );
+                .ifPresent(notifier -> queryCompletionWlmTracker = new QueryCompletionWlmTracker(notifier));
         }
         return components;
     }
