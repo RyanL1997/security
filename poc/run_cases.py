@@ -4,13 +4,14 @@
 Counts records per query by the delta of total QUERY_COMPLETED docs across the
 case (queries run sequentially), and fetches the newest record for the shape.
 """
-from harness import req, ppl
+from harness import req, ppl, ADMIN_PW
 import json
+import os
 import time
 import threading
 
-BOOT_LOG = "/home/jiallian/workplace/wlm-audit-build/nodeC/boot.log"
-OUT = "/home/jiallian/workplace/aws-related/.scratch/wlm-audit/poc-results-raw.json"
+BOOT_LOG = os.environ.get("POC_BOOT_LOG", "boot.log")
+OUT = os.environ.get("POC_OUT", "poc-results-raw.json")
 results = {}
 
 
@@ -52,7 +53,7 @@ def last_diag():
         return None
 
 
-def run_simple(name, query, user="admin", pw="AdminPass123", headers=None, fmt="jdbc"):
+def run_simple(name, query, user="admin", pw=ADMIN_PW, headers=None, fmt="jdbc"):
     n0 = count_qc()
     status, text = ppl(query, user=user, pw=pw, headers=headers, fmt=fmt)
     time.sleep(3)

@@ -6,10 +6,16 @@ Single-node security cluster, HTTPS :9210. Talks over basic auth with verify=Fal
 """
 import base64
 import json
+import os
 import ssl
 import time
 import urllib.request
 import urllib.error
+
+# POC admin password: required, no default. Export before running the harness.
+ADMIN_PW = os.environ.get("POC_ADMIN_PASSWORD")
+if not ADMIN_PW:
+    raise SystemExit("set POC_ADMIN_PASSWORD (POC admin password; no default)")
 
 HOST = "https://127.0.0.1:9210"
 _CTX = ssl.create_default_context()
@@ -17,7 +23,7 @@ _CTX.check_hostname = False
 _CTX.verify_mode = ssl.CERT_NONE
 
 
-def req(method, path, user="admin", pw="AdminPass123", body=None, headers=None, ctype="application/json"):
+def req(method, path, user="admin", pw=ADMIN_PW, body=None, headers=None, ctype="application/json"):
     url = HOST + path
     data = None
     if body is not None:
@@ -36,7 +42,7 @@ def req(method, path, user="admin", pw="AdminPass123", body=None, headers=None, 
         return e.code, e.read().decode()
 
 
-def ppl(query, user="admin", pw="AdminPass123", headers=None, fmt="jdbc"):
+def ppl(query, user="admin", pw=ADMIN_PW, headers=None, fmt="jdbc"):
     return req("POST", f"/_plugins/_ppl?format={fmt}", user=user, pw=pw,
                body={"query": query}, headers=headers)
 

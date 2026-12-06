@@ -2,12 +2,13 @@
 """WLM cases: admission rejection (concurrent load) and mid-flight cancellation."""
 from harness import req, ppl
 import json
+import os
 import time
 import threading
 
 GID = "JqBrBAt4QEOqnPk1pNyW_g"  # wg-poc, cpu 0.001 enforced
-BOOT_LOG = "/home/jiallian/workplace/wlm-audit-build/nodeC/boot.log"
-OUT = "/home/jiallian/workplace/aws-related/.scratch/wlm-audit/poc-results-wlm.json"
+BOOT_LOG = os.environ.get("POC_BOOT_LOG", "boot.log")
+OUT = os.environ.get("POC_OUT", "poc-results-wlm.json")
 results = {}
 
 
