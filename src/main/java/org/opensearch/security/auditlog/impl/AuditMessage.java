@@ -144,6 +144,25 @@ public final class AuditMessage {
     public static final String WLM_RESOURCE_USAGE = "audit_wlm_resource_usage";
     public static final String WLM_TASK_ID = "audit_wlm_task_id";
 
+    // QUERY_COMPLETED record (the query-completion audit record emitted by the SQL/PPL plugin).
+    // The failure details and workload-management detail are nested objects, per the agreed shape.
+    public static final String REQUEST_RESULT = "audit_request_result";
+    public static final String REQUEST_DURATION_MILLIS = "audit_request_duration_millis";
+    public static final String REQUEST_FAILURE_DETAILS = "audit_request_failure_details";
+    public static final String FAILURE_TYPE = "type";
+    public static final String FAILURE_SOURCE = "source";
+    public static final String FAILURE_MESSAGE = "message";
+    public static final String WLM = "audit_wlm";
+    public static final String WLM_NESTED_WORKLOAD_GROUP_ID = "workload_group_id";
+    public static final String WLM_NESTED_RESILIENCY_MODE = "resiliency_mode";
+    public static final String WLM_NESTED_RESOURCE_TYPE = "resource_type";
+    public static final String WLM_NESTED_RESOURCE_LIMIT = "resource_limit";
+    public static final String WLM_NESTED_RESOURCE_THRESHOLD = "resource_threshold";
+    public static final String WLM_NESTED_RESOURCE_USAGE = "resource_usage";
+    // Failure messages are carried whole and never parsed; one (a client-initiated cancel reason) is
+    // caller-written and therefore untrusted, so it is bounded.
+    public static final int MAX_FAILURE_MESSAGE_LENGTH = 2048;
+
     public static final String COMPLIANCE_OPERATION = "audit_compliance_operation";
     public static final String COMPLIANCE_DOC_VERSION = "audit_compliance_doc_version";
 
@@ -267,6 +286,82 @@ public final class AuditMessage {
 
     public void addIsAdminDn(boolean isAdminDn) {
         auditInfo.put(IS_ADMIN_DN, isAdminDn);
+    }
+
+    /** Overrides the audit schema version (QUERY_COMPLETED records are version 5). */
+    public void setFormatVersion(int version) {
+        auditInfo.put(FORMAT_VERSION, version);
+    }
+
+    public void addRestMethod(String method) {
+        if (method != null) {
+            auditInfo.put(REST_REQUEST_METHOD, method);
+        }
+    }
+
+    /** {@code success} or {@code failure}; the facet field on a QUERY_COMPLETED record. */
+    public void addRequestResult(String result) {
+        if (result != null) {
+            auditInfo.put(REQUEST_RESULT, result);
+        }
+    }
+
+    public void addRequestDurationMillis(long durationMillis) {
+        auditInfo.put(REQUEST_DURATION_MILLIS, durationMillis);
+    }
+
+    /**
+     * Adds the nested {@code audit_request_failure_details} object. Its presence is the signal that the
+     * query failed. {@code message} is carried whole and bounded (it may be caller-written), never parsed.
+     */
+    public void addFailureDetails(String type, String source, String message) {
+        Map<String, Object> details = new HashMap<>();
+        if (type != null) {
+            details.put(FAILURE_TYPE, type);
+        }
+        if (source != null) {
+            details.put(FAILURE_SOURCE, source);
+        }
+        if (message != null && !message.isEmpty()) {
+            details.put(FAILURE_MESSAGE, truncate(message, MAX_FAILURE_MESSAGE_LENGTH));
+        }
+        auditInfo.put(REQUEST_FAILURE_DETAILS, details);
+    }
+
+    /**
+     * Adds the nested {@code audit_wlm} object. Any field that does not apply (for example the resource
+     * numbers on a query that workload management did not act on) is omitted. Null values are skipped.
+     */
+    public void addQueryCompletionWlm(
+        String workloadGroupId,
+        String resiliencyMode,
+        String resourceType,
+        Double resourceLimit,
+        Double resourceThreshold,
+        Double resourceUsage
+    ) {
+        Map<String, Object> wlm = new HashMap<>();
+        if (workloadGroupId != null) {
+            wlm.put(WLM_NESTED_WORKLOAD_GROUP_ID, workloadGroupId);
+        }
+        if (resiliencyMode != null) {
+            wlm.put(WLM_NESTED_RESILIENCY_MODE, resiliencyMode);
+        }
+        if (resourceType != null) {
+            wlm.put(WLM_NESTED_RESOURCE_TYPE, resourceType);
+        }
+        if (resourceLimit != null) {
+            wlm.put(WLM_NESTED_RESOURCE_LIMIT, resourceLimit);
+        }
+        if (resourceThreshold != null) {
+            wlm.put(WLM_NESTED_RESOURCE_THRESHOLD, resourceThreshold);
+        }
+        if (resourceUsage != null) {
+            wlm.put(WLM_NESTED_RESOURCE_USAGE, resourceUsage);
+        }
+        if (!wlm.isEmpty()) {
+            auditInfo.put(WLM, wlm);
+        }
     }
 
     public void addException(Throwable t) {
