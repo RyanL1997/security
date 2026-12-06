@@ -278,7 +278,6 @@ import org.opensearch.transport.client.Client;
 import org.opensearch.transport.client.node.NodeClient;
 import org.opensearch.transport.netty4.ssl.SecureNetty4Transport;
 import org.opensearch.watcher.ResourceWatcherService;
-import org.opensearch.wlm.WorkloadGroupActionNotifier;
 
 import io.netty.handler.ssl.SslHandler;
 
@@ -1547,17 +1546,10 @@ public final class OpenSearchSecurityPlugin extends OpenSearchSecuritySSLPlugin
             indexNameExpressionResolver,
             repositoriesServiceSupplier
         );
-        if (auditLog instanceof AuditLogImpl auditLogImpl) {
-            pluginComponentRegistry.getComponent(WorkloadGroupActionNotifier.class)
-                .ifPresent(
-                    notifier -> workloadManagementAuditListener = new WorkloadManagementAuditListener(
-                        notifier,
-                        auditLogImpl,
-                        clusterService,
-                        threadPool
-                    )
-                );
-        }
+        // SQL-emits design (A6): the SQL plugin owns the single QUERY_COMPLETED record, so PR #3's
+        // WorkloadManagementAuditListener write path is intentionally NOT registered here. Not
+        // constructing it means its ctor never calls notifier.addListener(...), so a WLM-rejected or
+        // -cancelled query emits no separate WORKLOAD_MANAGEMENT_ACTION record (one record per query).
         return components;
     }
 
