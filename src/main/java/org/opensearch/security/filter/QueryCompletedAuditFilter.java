@@ -62,7 +62,7 @@ public class QueryCompletedAuditFilter implements ActionFilter {
     static final String PPL_ACTION = "cluster:admin/opensearch/ppl";
     private static final String WORKLOAD_GROUP_ID_HEADER = "workloadGroupId";
     private static final String TIMEOUT_REASON_PREFIX = "Query execution timed out after ";
-    private static final String QUERY_TIMEOUT_EXCEPTION = "org.opensearch.sql.executor.QueryTimeoutException";
+    private static final String QUERY_TIMEOUT_EXCEPTION = "org.opensearch.sql.opensearch.executor.QueryTimeoutException";
 
     // SecurityFilter.order() == Integer.MIN_VALUE, so this is the earliest an external filter can run:
     // strictly AFTER authorization, which is required for an audit filter.
@@ -174,7 +174,11 @@ public class QueryCompletedAuditFilter implements ActionFilter {
                 msg.addQueryFailureDetails(c.type, c.source, c.message);
                 addWlm(msg, c, wlm, workloadGroupId);
                 log.debug(
-                    "QUERY_COMPLETED failure classified source={} type={} signal=[{}]",
+                    "QUERY_COMPLETED diag: topException={} causeChain=[{}] cancelReason=[{}] wlm={} -> source={} type={} signal=[{}]",
+                    failure == null ? "null" : failure.getClass().getName(),
+                    causeChainNames(failure),
+                    cancelReason(task),
+                    wlm == null ? "none" : wlm.kind(),
                     c.source,
                     c.type,
                     c.signal
@@ -270,6 +274,18 @@ public class QueryCompletedAuditFilter implements ActionFilter {
             }
         }
         return false;
+    }
+
+    private static String causeChainNames(Throwable t) {
+        Set<Throwable> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        StringBuilder sb = new StringBuilder();
+        for (Throwable c = t; c != null && seen.add(c); c = c.getCause()) {
+            if (sb.length() > 0) {
+                sb.append(" -> ");
+            }
+            sb.append(c.getClass().getName());
+        }
+        return sb.toString();
     }
 
     private static String messageOf(Throwable t) {
