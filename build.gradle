@@ -487,6 +487,9 @@ configurations {
 configurations {
     all {
         resolutionStrategy {
+            // POC build-env pin: core 3.11.0-SNAPSHOT pins reactor-core 3.8.9, but reactor-netty
+            // now pulls 3.9.0 transitively and the strict conflict check fails. Align with core.
+            force 'io.projectreactor:reactor-core:3.8.9'
             force 'commons-codec:commons-codec:1.22.1'
             force 'commons-logging:commons-logging:1.4.0'
             force 'org.slf4j:slf4j-api:1.7.36'
