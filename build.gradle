@@ -487,6 +487,9 @@ configurations {
 configurations {
     all {
         resolutionStrategy {
+            // Align reactor-core with the version the local core snapshot (51c7e2d2) pins and bundles,
+            // so the single-version build check passes. POC only -- a real build resolves this upstream.
+            force 'io.projectreactor:reactor-core:3.8.9'
             force 'commons-codec:commons-codec:1.22.1'
             force 'commons-logging:commons-logging:1.4.0'
             force 'org.slf4j:slf4j-api:1.7.36'
