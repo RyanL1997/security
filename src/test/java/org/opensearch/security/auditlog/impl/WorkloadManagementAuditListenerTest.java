@@ -117,7 +117,7 @@ public class WorkloadManagementAuditListenerTest {
                 threadPool
             )
         ) {
-            notifier.notifyRejected("group-1", "ENFORCED", "CPU", 0.8, 0.95);
+            notifier.notifyRejected("group-1", "ENFORCED", "CPU", 1.0, 0.8, 0.95);
             assertTrue(recorded.await(10, TimeUnit.SECONDS));
         }
 
@@ -158,7 +158,7 @@ public class WorkloadManagementAuditListenerTest {
                 threadPool
             )
         ) {
-            notifier.notifyCancelled("group-1", 42L);
+            notifier.notifyCancelled("group-1", null, null, 0d, 0d, 0d, 42L);
             assertTrue(recorded.await(10, TimeUnit.SECONDS));
         }
 
@@ -199,10 +199,10 @@ public class WorkloadManagementAuditListenerTest {
             )
         ) {
             try {
-                notifier.notifyRejected("group-1", "ENFORCED", "CPU", 0.8, 0.95);
+                notifier.notifyRejected("group-1", "ENFORCED", "CPU", 1.0, 0.8, 0.95);
                 assertTrue(started.await(10, TimeUnit.SECONDS));
                 for (int i = 0; i < 300; i++) {
-                    notifier.notifyRejected("group-1", "ENFORCED", "CPU", 0.8, 0.95);
+                    notifier.notifyRejected("group-1", "ENFORCED", "CPU", 1.0, 0.8, 0.95);
                 }
                 assertTrue(listener.getDroppedEvents() > 0);
             } finally {
